@@ -1,0 +1,85 @@
+@attribute [AllowAnonymous]
+@page "/auth/login"
+@inject Inventory.Core.Services.UserService UserService
+@inject NavigationManager Nav
+@inject Microsoft.AspNetCore.Components.Authorization.AuthenticationStateProvider AuthProv
+
+<div style="max-width:480px; margin:36px auto;">
+    <h3 class="center">Sign in to Inventory</h3>
+
+    <div class="card" style="max-width:420px; margin:12px auto;">
+        <div class="form-row">
+            <div class="form-item">
+                <input class="input" @bind="username" placeholder="Username" />
+            </div>
+        </div>
+
+        <div class="form-row">
+            <div class="form-item">
+                <input class="input" type="password" @bind="password" placeholder="Password" />
+            </div>
+        </div>
+
+        <div style="display:flex; gap:10px; align-items:center;">
+            <button class="button" @onclick="DoLogin">Login</button>
+            @if (!string.IsNullOrEmpty(message))
+            {
+                <span class="text-muted" style="color:#c82333">@message</span>
+            }
+        </div>
+    </div>
+    <div class="text-muted center">Enter credentials to access the inventory system</div>
+</div>
+
+@code {
+    string username = "";
+    string password = "";
+    string message = "";
+
+    void DoLogin()
+    {
+        try
+        {
+            // call your synchronous login method
+            var u = UserService.Login(username, password);
+
+            if (u != null)
+            {
+                // Try to set session via the registered provider.
+                // This cast can fail if your registered auth provider is not SessionAuthProvider.
+                try
+                {
+                    var prov = AuthProv as Inventory.Web.Auth.SessionAuthProvider;
+                    if (prov != null)
+                    {
+                        prov.Login(u.Username, u.Role);
+                    }
+                    else
+                    {
+                        // fall back - if cast fails, still continue; check DI registration.
+                        Console.WriteLine("Warning: AuthProv is not SessionAuthProvider. Session not set.");
+                    }
+                }
+                catch (Exception ex)
+                {
+                    // defensive: log server-side error and continue to navigate
+                    Console.WriteLine($"AuthProv login error: {ex.Message}");
+                }
+
+                // navigate to dashboard and show welcome via query string
+                var encoded = System.Net.WebUtility.UrlEncode(u.Username);
+                Nav.NavigateTo($"/?welcome={encoded}");
+            }
+            else
+            {
+                message = "Invalid username or password.";
+            }
+        }
+        catch (Exception ex)
+        {
+            // unexpected server error
+            message = "An error occurred during login. Check server logs.";
+            Console.WriteLine($"Login error: {ex}");
+        }
+    }
+}
